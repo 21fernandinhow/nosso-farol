@@ -12,6 +12,7 @@ interface HistoryButtonProps {
 
 interface HistoryData {
   litDates: string[]
+  litTimes?: Record<string, string>
   startDate: string
 }
 
@@ -49,7 +50,7 @@ export const HistoryButton = ({ slug, startDate, lighthouseId }: HistoryButtonPr
               <span className="loading loading-spinner loading-md" />
             </div>
           )}
-          {data && <LighthouseHistory litDates={data.litDates} startDate={data.startDate} />}
+          {data && <LighthouseHistory litDates={data.litDates} litTimes={data.litTimes} startDate={data.startDate} />}
           <div className="modal-action">
             <form method="dialog">
               <button className="btn">Fechar</button>

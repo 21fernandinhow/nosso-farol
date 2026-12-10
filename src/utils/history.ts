@@ -1,9 +1,14 @@
 export interface HistoryDay {
   date: string
   lit: boolean
+  litAt?: string
 }
 
-export const buildHistoryGrid = (litDates: string[], startDate: Date): HistoryDay[] => {
+export const buildHistoryGrid = (
+  litDates: string[],
+  startDate: Date,
+  litTimes: Record<string, string> = {}
+): HistoryDay[] => {
   const set = new Set(litDates)
   const days: HistoryDay[] = []
   const end = new Date()
@@ -15,7 +20,8 @@ export const buildHistoryGrid = (litDates: string[], startDate: Date): HistoryDa
     const m = String(current.getMonth() + 1).padStart(2, "0")
     const d = String(current.getDate()).padStart(2, "0")
     const key = `${y}-${m}-${d}`
-    days.push({ date: key, lit: set.has(key) })
+    const lit = set.has(key)
+    days.push(lit && litTimes[key] ? { date: key, lit, litAt: litTimes[key] } : { date: key, lit })
     current.setDate(current.getDate() + 1)
   }
 

@@ -28,19 +28,25 @@ export const GET = async (request: Request) => {
 
     const timezone = tzOffsetToString(tz)
 
-    const historyRaw = await Signal.aggregate<{ _id: string }>([
+    const historyRaw = await Signal.aggregate<{ _id: string; litAt: Date }>([
       {
         $match: {
           lighthouseId: new mongoose.Types.ObjectId(lighthouseId),
           createdAt: { $gte: new Date(startDate) },
         },
       },
-      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone } } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone } },
+          litAt: { $min: "$createdAt" },
+        },
+      },
       { $sort: { _id: 1 } },
     ])
 
     return Response.json({
       litDates: historyRaw.map((d) => d._id),
+      litTimes: Object.fromEntries(historyRaw.map((d) => [d._id, new Date(d.litAt).toISOString()])),
       startDate,
     })
   } catch (error) {

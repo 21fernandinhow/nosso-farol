@@ -35,8 +35,8 @@ describe("GET /api/lighthouses/[slug]/history", () => {
 
   it("retorna as datas acesas agregadas para os parâmetros válidos", async () => {
     vi.mocked(Signal.aggregate).mockResolvedValue([
-      { _id: "2026-07-01" },
-      { _id: "2026-07-03" },
+      { _id: "2026-07-01", litAt: new Date("2026-07-01T23:15:00.000Z") },
+      { _id: "2026-07-03", litAt: new Date("2026-07-03T10:05:00.000Z") },
     ] as never)
 
     const res = await GET(request(`start=2026-07-01&id=${validId}&tz=180`))
@@ -45,6 +45,10 @@ describe("GET /api/lighthouses/[slug]/history", () => {
     expect(res.status).toBe(200)
     expect(data).toEqual({
       litDates: ["2026-07-01", "2026-07-03"],
+      litTimes: {
+        "2026-07-01": "2026-07-01T23:15:00.000Z",
+        "2026-07-03": "2026-07-03T10:05:00.000Z",
+      },
       startDate: "2026-07-01",
     })
 
@@ -52,6 +56,7 @@ describe("GET /api/lighthouses/[slug]/history", () => {
     expect(pipeline[1]).toEqual({
       $group: {
         _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "-03:00" } },
+        litAt: { $min: "$createdAt" },
       },
     })
   })
