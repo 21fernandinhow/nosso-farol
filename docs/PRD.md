@@ -140,6 +140,7 @@ O produto atende pessoas que:
 - **OF-04:** Exibir o estado atual do farol (aceso/apagado) para qualquer visitante.
 - **OF-05:** Exibir o histórico público de acendimentos em formato visual semelhante ao gráfico de contribuições do GitHub.
 - **OF-06:** Apagar automaticamente o farol após 24 horas do acendimento.
+- **OF-07:** Permitir que o criador exclua o farol de forma permanente, usando a senha cadastrada e confirmando o slug.
 
 ### Objetivos Secundários
 
@@ -170,7 +171,7 @@ Esta seção é tão importante quanto os requisitos. Ela protege a identidade e
 | Gamificação (streaks, badges, pontos) | Sem mecanismos de retenção artificial |
 | Perfil público do criador | O foco é o farol, não a identidade |
 | Múltiplos farois em uma mesma conta | Sem conceito de "conta"; cada farol é independente |
-| Deletar histórico seletivamente | O histórico é imutável como o tempo |
+| Deletar histórico seletivamente | O histórico é imutável como o tempo; só some junto com o farol inteiro (RF-07) |
 | Apagar o farol manualmente antes de 24h | O ciclo de 24h é intencional e inviolável |
 | Compartilhamento para redes sociais com prévia | Pode existir como URL simples, nunca como card rico com engajamento |
 
@@ -207,6 +208,7 @@ A página pública exibe para qualquer visitante:
   - Quando apagado: ilustração de farol apagado + texto "Último sinal há X dias" (ou "Ainda não houve sinais" se nunca foi aceso)
 - **Botão "Acender o farol"** — visível para qualquer visitante, mas protegido por senha
 - **Histórico de acendimentos** (seção abaixo)
+- **Botão "Excluir farol"** — discreto, visível para qualquer visitante, mas protegido por senha e confirmação do slug (RF-07)
 
 ### RF-04 — Acendimento do Farol
 
@@ -240,6 +242,24 @@ A página pública exibe para qualquer visitante:
 - Dias futuros não são exibidos.
 - Se o farol foi aceso múltiplas vezes no mesmo dia, o dia é exibido da mesma forma que um acendimento único (a intensidade pode variar como evolução futura).
 - Ao passar o cursor sobre uma célula (hover em desktop / toque em mobile), exibe: "DD de Mês de AAAA" e "Aceso X vez(es)" naquele dia.
+- Em dias acesos, exibe também o horário do primeiro acendimento do dia, no fuso do visitante (ex.: "acendeu às 21:34").
+
+### RF-07 — Exclusão de Farol
+
+- O criador pode excluir o farol de forma **permanente**.
+- Ao clicar em "Excluir farol", o sistema exibe um modal com:
+  - Aviso de que o farol e todo o histórico serão excluídos e que a ação não pode ser desfeita.
+  - Campo de **senha do farol** (a mesma usada para acender).
+  - Campo de **confirmação**, em que o usuário digita o slug do farol.
+- O botão de confirmação só fica habilitado quando o slug digitado confere (sem diferenciar maiúsculas e espaços nas pontas).
+- O servidor valida de novo o slug e a senha. A UI não é a única barreira.
+- Se a senha estiver correta:
+  - O farol e todos os seus registros em `signals` são excluídos.
+  - O farol é removido da lista de farois salvos no navegador.
+  - O usuário é levado para a homepage.
+  - A URL passa a exibir a página 404 contemplativa.
+- Se a senha estiver incorreta: mensagem "Senha incorreta.", sem excluir nada.
+- Depois de excluído, o slug fica livre para ser usado por um novo farol.
 
 ---
 
@@ -262,6 +282,7 @@ A página pública exibe para qualquer visitante:
 - A API de acendimento deve validar a senha via comparação de hash no servidor.
 - Não expor a senha ou o hash em nenhuma resposta de API.
 - Implementar **rate limiting** na rota de acendimento para mitigar ataques de força bruta (máx. 10 tentativas por IP por janela de 15 minutos).
+- A API de exclusão valida a senha da mesma forma e **compartilha o mesmo limite** da rota de acendimento. Assim, ninguém ganha tentativas extras de senha trocando de rota.
 - Slugs não devem ser sequenciais ou previsíveis para evitar enumeração de farois.
 
 ### RNF-04 — Privacidade
@@ -351,6 +372,30 @@ Página atualiza: ilustração acesa + "Aceso há 0 minutos"
 Novo ponto aparece no histórico
 ```
 
+### Fluxo 2b — Excluir o Farol
+
+```
+Criador acessa a URL do farol
+        ↓
+Clica em "Excluir farol"
+        ↓
+Sistema exibe aviso + campos de senha e de confirmação do slug
+        ↓
+Usuário digita a senha e o slug
+        ↓
+Botão de confirmação é habilitado (slug confere)
+        ↓
+Sistema valida slug e senha no servidor
+        ↓
+[Senha correta]                    [Senha incorreta]
+        ↓                                  ↓
+Farol e histórico excluídos         "Senha incorreta."
+        ↓                           Nada é excluído
+Farol sai da lista de salvos
+        ↓
+Usuário volta para a homepage
+```
+
 ### Fluxo 3 — Visitar um Farol (como destinatário)
 
 ```
@@ -409,6 +454,16 @@ Próximo visitante vê: ilustração apagada + "Último sinal há X dias"
 | **Fluxo principal** | 1. Acessa URL · 2. Clica em "Acender" · 3. Informa senha · 4. Confirma · 5. Farol acende |
 | **Fluxos alternativos** | Senha incorreta: mensagem de erro, sem bloqueio no MVP · Farol já aceso: reinicia o contador de 24h |
 | **Pós-condição** | Registro criado no histórico · Estado atualizado para "aceso" · Timer de 24h iniciado |
+
+### UC-06 — Excluir Farol
+
+| Campo | Valor |
+|---|---|
+| **Ator principal** | Criador do farol (detentor da senha) |
+| **Pré-condição** | Farol existe · Usuário tem a URL e a senha |
+| **Fluxo principal** | 1. Acessa URL · 2. Clica em "Excluir farol" · 3. Informa senha · 4. Digita o slug · 5. Confirma · 6. Farol é excluído e usuário volta para a homepage |
+| **Fluxos alternativos** | Slug digitado não confere: botão de confirmação desabilitado · Senha incorreta: mensagem de erro, nada é excluído · Limite de tentativas atingido: mensagem para tentar mais tarde |
+| **Pós-condição** | Farol e todos os seus `signals` excluídos · URL exibe 404 · Slug disponível para novo farol |
 
 ### UC-03 — Visualizar Farol (Visitante)
 
@@ -491,7 +546,7 @@ Próximo visitante vê: ilustração apagada + "Último sinal há X dias"
 
 ### Notas de modelagem
 
-- A coleção `signals` é imutável: registros são apenas inseridos, nunca deletados ou atualizados.
+- A coleção `signals` é imutável: registros são apenas inseridos, nunca atualizados nem deletados um a um. A única exceção é a exclusão do farol (RF-07), que remove todos os `signals` dele junto.
 - O estado `isLit` em `lighthouses` é derivado da lógica de tempo, mas é armazenado explicitamente para facilitar queries e o job de apagamento.
 - A divisão entre `lighthouses` e `signals` mantém o histórico independente do estado atual.
 - Para o histórico anual (365 dias), a query agrega por `dateKey` dentro de um farol, com filtro de data.
@@ -563,6 +618,13 @@ Próximo visitante vê: ilustração apagada + "Último sinal há X dias"
 - Modal fecha
 - Página atualiza estado visualmente sem reload completo
 - Animação de transição: farol acende
+
+**Modal de exclusão (overlay):**
+- Aviso: o farol e todo o histórico serão excluídos para sempre
+- Campo de senha (foco automático)
+- Campo de confirmação: "Para confirmar, digite [slug]"
+- Botão "Excluir" em cor de perigo, desabilitado até o slug conferir
+- Mensagem de erro se senha incorreta ou se o limite de tentativas for atingido
 
 ---
 
@@ -646,6 +708,16 @@ Próximo visitante vê: ilustração apagada + "Último sinal há X dias"
 - [ ] Todos os elementos interativos são acessíveis via teclado.
 - [ ] A ilustração do farol tem texto alternativo descritivo.
 - [ ] O histórico tem representação acessível além de apenas cor.
+
+### CA-08 — Exclusão de Farol
+
+- [ ] Sem a senha correta, o farol não pode ser excluído.
+- [ ] O botão de confirmação fica desabilitado até o slug digitado conferir.
+- [ ] A API recusa a exclusão (400) quando o slug de confirmação não confere, mesmo se a UI for contornada.
+- [ ] Com senha e slug corretos, o farol e todos os seus `signals` são excluídos.
+- [ ] Após a exclusão, a URL do farol exibe a página 404 contemplativa.
+- [ ] O farol excluído sai da lista de farois salvos no navegador.
+- [ ] A API de exclusão compartilha o rate limiting da API de acendimento.
 
 ---
 
